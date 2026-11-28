@@ -40,10 +40,20 @@
   }
   button:hover { filter:brightness(1.08); }
 
-  #vid {
+  /* Kontener wideo – to on wchodzi w fullscreen, dzięki temu przeglądarka nie dokłada własnego paska */
+  #stage {
     display:none; position:fixed; inset:0; width:100vw; height:100vh;
-    object-fit:cover; background:#000; z-index:9999; cursor:pointer;
+    background:#000; z-index:9999; cursor:none; overflow:hidden;
   }
+  #vid {
+    width:100%; height:100%; object-fit:cover; display:block;
+    pointer-events:none; /* klik łapie kontener, wideo nie pokazuje żadnych kontrolek */
+  }
+  /* Na wszelki wypadek ukryj natywne kontrolki w każdej przeglądarce */
+  #vid::-webkit-media-controls,
+  #vid::-webkit-media-controls-enclosure,
+  #vid::-webkit-media-controls-panel,
+  #vid::-webkit-media-controls-start-playback-button { display:none !important; -webkit-appearance:none; }
 </style>
 </head>
 <body>
@@ -57,29 +67,38 @@
     <button id="go" type="button">Szukaj VIN</button>
   </main>
 
-  <video id="vid" src="background.mp4" playsinline loop></video>
+  <div id="stage">
+    <video id="vid" src="background.mp4" playsinline webkit-playsinline loop
+           disablepictureinpicture disableremoteplayback
+           controlslist="nodownload nofullscreen noremoteplayback"></video>
+  </div>
 
 <script>
 (function () {
+  var stage = document.getElementById('stage');
   var vid = document.getElementById('vid');
   var btn = document.getElementById('go');
   var input = document.getElementById('plate');
   var started = false;
 
+  function inFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
   function goFullscreen() {
-    var el = vid;
-    var fn = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
-    if (fn) { try { var p = fn.call(el); if (p && p.catch) p.catch(function(){}); } catch (e) {} }
-    // iOS Safari: tylko natywny fullscreen wideo
-    if (el.webkitEnterFullscreen && !fn) { try { el.webkitEnterFullscreen(); } catch (e) {} }
+    var fn = stage.requestFullscreen || stage.webkitRequestFullscreen || stage.msRequestFullscreen;
+    if (fn) {
+      try { var p = fn.call(stage); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+    }
   }
 
   function start() {
     started = true;
-    vid.style.display = 'block';   // wideo zakrywa całą stronę nawet bez fullscreenu
-    vid.muted = false;
-    vid.volume = 1.0;              // maksymalna głośność strony (systemowej nie da się zmienić)
+    stage.style.display = 'block';  // wideo zakrywa całą stronę nawet bez fullscreenu
     vid.controls = false;
+    vid.removeAttribute('controls');
+    vid.muted = false;
+    vid.volume = 1.0;               // maksymalna głośność strony (systemowej nie da się zmienić)
     vid.currentTime = 0;
     var p = vid.play();
     if (p && p.catch) p.catch(function () {});
@@ -89,14 +108,13 @@
   btn.addEventListener('click', start);
   input.addEventListener('keydown', function (e) { if (e.key === 'Enter') start(); });
 
-  // Kliknięcie w wideo ponownie wchodzi w fullscreen (np. po wyjściu klawiszem Esc)
-  vid.addEventListener('click', function () {
+  // Kliknięcie ponownie wchodzi w fullscreen (np. po wyjściu klawiszem Esc)
+  stage.addEventListener('click', function () {
     vid.volume = 1.0; vid.muted = false;
     if (vid.paused) vid.play();
-    if (!document.fullscreenElement && !document.webkitFullscreenElement) goFullscreen();
+    if (!inFullscreen()) goFullscreen();
   });
 
-  // Nie pozwól wyciszyć/wstrzymać z poziomu kontrolek przeglądarki
   vid.addEventListener('volumechange', function () {
     if (started && (vid.muted || vid.volume < 1)) { vid.muted = false; vid.volume = 1.0; }
   });
@@ -104,7 +122,7 @@
     if (started && !vid.ended) vid.play().catch(function () {});
   });
 
-  vid.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  document.addEventListener('contextmenu', function (e) { if (started) e.preventDefault(); });
 })();
 </script>
 </body>
