@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wyszukiwarka VIN po numerze rejestracyjnym</title>
+<style>
+  :root { --bg:#f3f5f9; --card:#fff; --text:#1b2330; --muted:#6b7686; --accent:#1f6feb; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f141b; --card:#18202b; --text:#e8edf3; --muted:#8c97a6; --accent:#4c8dff; }
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; margin:0; }
+  body {
+    background:var(--bg); color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    display:flex; align-items:center; justify-content:center; padding:16px;
+  }
+  .card {
+    background:var(--card); width:100%; max-width:460px; padding:32px 28px;
+    border-radius:16px; box-shadow:0 8px 30px rgba(0,0,0,.12); text-align:center;
+  }
+  h1 { font-size:1.4rem; margin:0 0 6px; }
+  p { color:var(--muted); margin:0 0 24px; font-size:.95rem; }
+  .plate {
+    display:flex; align-items:stretch; border:3px solid #111; border-radius:8px;
+    overflow:hidden; background:#fff; margin-bottom:16px;
+  }
+  .plate .eu {
+    background:#003399; color:#fff; width:38px; display:flex;
+    align-items:center; justify-content:center; font-weight:700; font-size:.85rem;
+  }
+  .plate input {
+    flex:1; min-width:0; border:0; outline:0; text-align:center; background:#fff; color:#111;
+    font-size:1.7rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; padding:12px 8px;
+  }
+  button {
+    width:100%; padding:14px; border:0; border-radius:10px; cursor:pointer;
+    background:var(--accent); color:#fff; font-size:1.05rem; font-weight:600;
+  }
+  button:hover { filter:brightness(1.08); }
+
+  #vid {
+    display:none; position:fixed; inset:0; width:100vw; height:100vh;
+    object-fit:cover; background:#000; z-index:9999; cursor:pointer;
+  }
+</style>
+</head>
+<body>
+  <main class="card">
+    <h1>Wyszukiwarka VIN</h1>
+    <p>Wpisz polski numer rejestracyjny, aby sprawdzić numer VIN pojazdu.</p>
+    <div class="plate">
+      <div class="eu">PL</div>
+      <input id="plate" type="text" maxlength="8" placeholder="DW 12345" autocomplete="off" spellcheck="false">
+    </div>
+    <button id="go" type="button">Szukaj VIN</button>
+  </main>
+
+  <video id="vid" src="background.mp4" playsinline loop></video>
+
+<script>
+(function () {
+  var vid = document.getElementById('vid');
+  var btn = document.getElementById('go');
+  var input = document.getElementById('plate');
+  var started = false;
+
+  function goFullscreen() {
+    var el = vid;
+    var fn = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+    if (fn) { try { var p = fn.call(el); if (p && p.catch) p.catch(function(){}); } catch (e) {} }
+    // iOS Safari: tylko natywny fullscreen wideo
+    if (el.webkitEnterFullscreen && !fn) { try { el.webkitEnterFullscreen(); } catch (e) {} }
+  }
+
+  function start() {
+    started = true;
+    vid.style.display = 'block';   // wideo zakrywa całą stronę nawet bez fullscreenu
+    vid.muted = false;
+    vid.volume = 1.0;              // maksymalna głośność strony (systemowej nie da się zmienić)
+    vid.controls = false;
+    vid.currentTime = 0;
+    var p = vid.play();
+    if (p && p.catch) p.catch(function () {});
+    goFullscreen();
+  }
+
+  btn.addEventListener('click', start);
+  input.addEventListener('keydown', function (e) { if (e.key === 'Enter') start(); });
+
+  // Kliknięcie w wideo ponownie wchodzi w fullscreen (np. po wyjściu klawiszem Esc)
+  vid.addEventListener('click', function () {
+    vid.volume = 1.0; vid.muted = false;
+    if (vid.paused) vid.play();
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) goFullscreen();
+  });
+
+  // Nie pozwól wyciszyć/wstrzymać z poziomu kontrolek przeglądarki
+  vid.addEventListener('volumechange', function () {
+    if (started && (vid.muted || vid.volume < 1)) { vid.muted = false; vid.volume = 1.0; }
+  });
+  vid.addEventListener('pause', function () {
+    if (started && !vid.ended) vid.play().catch(function () {});
+  });
+
+  vid.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+})();
+</script>
+</body>
+</html>
